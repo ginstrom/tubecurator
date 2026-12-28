@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Practice feed · TubeCurator</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font: 16px/1.5 system-ui;
+        background: light-dark(#f6f8f5, #10201e);
+        color: light-dark(#123834, #edfaf6);
+      }
+      body {
+        max-width: 1100px;
+        margin: 4rem auto;
+        padding: 0 5%;
+      }
+      a {
+        color: inherit;
+      }
+      header,
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+      header {
+        justify-content: space-between;
+        border-bottom: 1px solid #839e9866;
+        padding-bottom: 1rem;
+      }
+      h1 {
+        font-size: clamp(2rem, 5vw, 3.3rem);
+        letter-spacing: -0.04em;
+        margin-bottom: 0;
+      }
+      p {
+        max-width: 65ch;
+      }
+      nav button {
+        background: #17594f;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 0.7em 1em;
+        font: inherit;
+        cursor: pointer;
+      }
+      ytd-rich-grid-renderer {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+        gap: 2rem 20px;
+        margin-top: 2rem;
+      }
+      ytd-rich-item-renderer {
+        min-width: 0;
+      }
+      #video-title {
+        font-weight: 700;
+        font-size: 1.1rem;
+        text-decoration: none;
+        display: block;
+      }
+      #video-title:hover {
+        text-decoration: underline;
+      }
+      .cover::before {
+        content: attr(data-label);
+      }
+      .cover {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        aspect-ratio: 2;
+        border-radius: 14px;
+        background:
+          repeating-radial-gradient(
+            circle at 80% 120%,
+            #ffffff26 0 2px,
+            transparent 3px 13px
+          ),
+          var(--ink);
+        color: white;
+        font: italic bold 3rem Georgia;
+        margin-bottom: 12px;
+      }
+      small {
+        display: block;
+        margin: 4px 0 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>✓ &nbsp; TubeCurator</b
+      ><a href="dashboard.html">History &amp; settings →</a>
+    </header>
+    <h1>Practice feed</h1>
+    <p>
+      Choose <b>Consumed → Summarized elsewhere</b> on either copy of the
+      interview. Both disappear. Choose Undo within ten seconds. Later, open
+      History &amp; settings, search for Off Record and choose Restore to feed.
+      Toggle hidden cards only previews hidden items.
+    </p>
+    <p>
+      These are sample cards. Changes go into this profile’s real extension
+      history. Title links open YouTube.
+    </p>
+    <nav>
+      <button id="reveal">Toggle hidden cards</button
+      ><button id="more">Add 200 cards</button
+      ><button id="recycle">Reuse first card</button
+      ><button id="route">Leave / return Home</button>
+    </nav>
+    <ytd-rich-grid-renderer></ytd-rich-grid-renderer>
+    <template
+      ><ytd-rich-item-renderer
+        ><yt-lockup-view-model
+          ><a id="video-title"
+            ><span class="cover"></span><span class="title"></span></a
+          ><small
+            ><span id="channel-name"></span> · <span class="duration"></span
+            ><span
+              class="badge"
+            ></span></small></yt-lockup-view-model></ytd-rich-item-renderer
+    ></template>
+    <script type="module" src="/tests/fixtures/demo.ts"></script>
+  </body>
+</html>

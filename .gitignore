@@ -1,0 +1,8 @@
+node_modules/
+dist/
+web-ext-artifacts/
+*.log
+.env*
+exports/
+transcripts/
+.DS_Store

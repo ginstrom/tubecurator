@@ -1,0 +1,218 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f7f8f5, #131817);
+  --panel: light-dark(white, #1e2524);
+  --ink: light-dark(#152d29, #edf6f1);
+  --muted: light-dark(#516761, #b5c6c0);
+  --rule: light-dark(#d7dedb, #404e4b);
+  --accent: light-dark(#006954, #89ead1);
+  background: var(--paper);
+  color: var(--ink);
+  accent-color: var(--accent);
+  font:
+    15px/1.55 system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+fieldset,
+ul,
+dd {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 4px;
+  text-decoration: none;
+  font-weight: 600;
+}
+a:hover {
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+header,
+nav,
+li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+}
+header strong {
+  font-size: 19px;
+  letter-spacing: -0.5px;
+}
+strong span {
+  display: inline-grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--paper);
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+nav {
+  border-block-start: 1px solid var(--rule);
+  padding-top: 16px;
+  margin-top: 22px;
+}
+.dashboard main {
+  max-width: 960px;
+  margin: auto;
+  padding: 32px clamp(16px, 4vw, 44px);
+}
+.dashboard nav {
+  justify-content: start;
+  gap: 28px;
+}
+nav [aria-current] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 9px;
+}
+h1 {
+  letter-spacing: -0.035em;
+  margin: 32px 0 18px;
+  font-size: 32px;
+}
+.filters {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.filters label {
+  flex: auto;
+  min-width: 0;
+}
+.filters label:first-child {
+  flex-grow: 4;
+}
+label {
+  display: block;
+  font-weight: 600;
+}
+button,
+select,
+input {
+  font: inherit;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--panel);
+  color: inherit;
+  padding: 8px 12px;
+}
+.filters :is(input, select) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+button {
+  background: var(--accent);
+  color: var(--paper);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  border: none;
+}
+button:hover {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--accent);
+}
+:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+input[type="checkbox"] {
+  vertical-align: middle;
+  margin: 0 10px 2px 0;
+  width: 18px;
+  height: 18px;
+}
+fieldset label {
+  cursor: pointer;
+}
+.panel,
+ul {
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+}
+.panel {
+  padding: 22px;
+}
+p,
+li span,
+footer {
+  color: var(--muted);
+}
+fieldset p {
+  margin: 4px 0 22px 28px;
+}
+fieldset p:last-child {
+  margin-bottom: 0;
+}
+li {
+  padding: 16px 20px;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+li + li {
+  border-top: 1px solid var(--rule);
+}
+li div {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+li a {
+  display: block;
+  color: inherit;
+  font-size: 17px;
+}
+small {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 13px;
+}
+footer {
+  margin-top: 24px;
+  font-size: 14px;
+}
+[role="alert"] {
+  color: light-dark(#a12020, #ffadad);
+}
+.popup {
+  width: 320px;
+  padding: 18px;
+  background: var(--panel);
+  font-size: 14px;
+}
+.popup h1 {
+  font-size: 17px;
+  margin: 22px 0 8px;
+}
+dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 4px;
+  margin: 0 0 14px;
+}
+dd {
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+.popup button {
+  width: 100%;
+}
+.popup fieldset {
+  margin-top: 18px;
+}

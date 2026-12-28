@@ -1,0 +1,33 @@
+{
+  "name": "tubecurator",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "node build.mjs",
+    "lint:extension": "web-ext lint --source-dir dist",
+    "firefox": "web-ext run --source-dir dist",
+    "test:firefox": "node tests/firefox.mjs"
+  },
+  "dependencies": {
+    "idb": "^8.0.4",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/firefox-webext-browser": "^143.0.1",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.12",
+    "fake-indexeddb": "^6.2.9",
+    "geckodriver": "^8.0.0",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "selenium-webdriver": "^4.55.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "web-ext": "10.10.0"
+  }
+}
