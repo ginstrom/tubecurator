@@ -136,3 +136,111 @@ test("an aborted action rolls back state and permits a retry", async () => {
     state: { revision: 1 },
   });
 });
+
+test("only dashboard can queue for summary or list Saved", () => {
+  const save = { ...apply("saved123456"), intent: "save" };
+  expect(validate(save, "home")).toEqual(save);
+  for (const query of [
+    { ...save, intent: "queue" },
+    { type: "LIST", saved: true },
+  ]) {
+    expect(validate(query, "page")).toEqual(query);
+    for (const caller of ["home", "demo", "popup"] as const)
+      expect(() => validate(query, caller)).toThrow();
+  }
+  expect(() => validate({ type: "LIST", saved: "yes" }, "page")).toThrow();
+});
+
+test("Saved and History are disjoint across cursor pages", async () => {
+  const ids = Array.from(
+    { length: 51 },
+    (_, i) => "saved" + String(i).padStart(6, "0"),
+  );
+  for (const id of ids) await execute({ ...apply(id), intent: "save" });
+  await execute(apply("history1234"));
+  const first = await execute({ type: "LIST", saved: true });
+  expect(first.items).toHaveLength(50);
+  expect(first.cursor).toBeTruthy();
+  const last = await execute({
+    type: "LIST",
+    saved: true,
+    cursor: first.cursor,
+  });
+  expect(
+    [...first.items, ...last.items].map((r) => r.video.videoId).sort(),
+  ).toEqual(ids);
+  const history = await execute({ type: "LIST" });
+  expect(history.items.some((r) => r.state.disposition === "saved")).toBe(
+    false,
+  );
+  expect(await execute({ type: "LIST", saved: false })).toEqual(history);
+});
+
+test("rating actions require explicit choices from Home, demo or dashboard", () => {
+  for (const intent of ["more", "less", "clearRating"]) {
+    const request = { ...apply("rating00001"), intent };
+    for (const caller of ["home", "demo", "page"] as const)
+      expect(validate(request, caller)).toEqual(request);
+    expect(() => validate(request, "popup")).toThrow();
+    expect(() => validate({ ...request, rating: 2 }, "page")).toThrow();
+  }
+});
+
+test("ratings preserve pending and completed episodes across replay, conflict, undo and restore", async () => {
+  const id = "rating00002";
+  const queued = await execute({ ...apply(id), intent: "queue" });
+  const more = { ...apply(id), intent: "more", expectedRevision: 1 } as const;
+  const rated = await execute(more);
+  expect(rated.state).toEqual({
+    ...queued.state,
+    revision: 2,
+    rating: 1,
+    updatedAt: expect.any(Number),
+  });
+  const completed = await execute({ ...apply(id), expectedRevision: 2 });
+  expect(completed.state).toMatchObject({
+    rating: 1,
+    pendingSummary: false,
+    method: "summarized",
+  });
+  expect(await execute(more)).toEqual(rated);
+  const less = { ...apply(id), intent: "less", expectedRevision: 2 } as const;
+  expect(await execute(less)).toEqual({ ok: false, state: completed.state });
+  const changed = await execute({ ...less, expectedRevision: 3 });
+  expect(changed.state).toEqual({
+    ...completed.state,
+    revision: 4,
+    rating: -1,
+    updatedAt: expect.any(Number),
+  });
+  const undo = await execute({
+    type: "UNDO",
+    actionId: crypto.randomUUID(),
+    targetActionId: less.actionId,
+  });
+  expect(undo.state).toMatchObject({
+    rating: 1,
+    method: "summarized",
+    consumedAt: completed.state.consumedAt,
+  });
+  const restored = await execute({
+    ...apply(id),
+    intent: "restore",
+    expectedRevision: 5,
+  });
+  expect(restored.state).toMatchObject({
+    rating: 1,
+    disposition: "inbox",
+    method: null,
+  });
+  const cleared = await execute({
+    ...apply(id),
+    intent: "clearRating",
+    expectedRevision: 6,
+  });
+  expect(cleared.state).toMatchObject({
+    rating: 0,
+    disposition: "inbox",
+    revision: 7,
+  });
+});

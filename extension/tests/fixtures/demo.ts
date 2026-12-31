@@ -14,7 +14,14 @@ function card(url: string, title: string, channel: string, badge = "") {
     ["#275c57", "#a35238", "#3a4a75", "#715274"][index++ % 4],
   );
   cover.dataset.label = channel;
-  node.querySelector("#channel-name")!.textContent = channel;
+  const name = node.querySelector("#channel-name")!;
+  name.textContent = channel;
+  if (channel === "Off Record") {
+    const creator = document.createElement("a");
+    creator.href = "https://www.youtube.com/channel/UC0123456789012345678901";
+    creator.textContent = channel;
+    name.replaceChildren(creator);
+  }
   node.querySelector(badge ? ".badge" : ".duration")!.textContent =
     badge || "1:54:02";
   return node;

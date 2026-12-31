@@ -101,7 +101,47 @@ export function candidates(
 
 export type Identity =
   | { kind: "video"; video: Video }
-  | { kind: "mix" | "short" | "playable" | "other" };
+  | { kind: "mix" | "playlist"; title: string; playlistId: string }
+  | { kind: "short" | "playable" | "other" };
+
+function channelInfo(element: Element | null) {
+  const anchor = element?.matches("a")
+    ? element
+    : element?.querySelector("a[href]");
+  const url = URL.parse(anchor?.getAttribute("href") ?? "", origin);
+  if (url?.origin !== origin) return {};
+  const channelId = /^\/channel\/(UC[\w-]{22})\/?$/.exec(url.pathname)?.[1];
+  if (channelId) return { channelId };
+  if (url.pathname.startsWith("/@")) {
+    try {
+      const channelHandle = decodeURIComponent(
+        url.pathname.slice(1).replace(/\/$/, ""),
+      );
+      if (/^@[\p{L}\p{M}\p{N}_.·-]{1,100}$/u.test(channelHandle))
+        return { channelHandle };
+    } catch {
+      /* Ignore malformed escapes on a partially rendered card. */
+    }
+  }
+  return {};
+}
+
+// Keep the original relative label. Rounded ages don't identify a publication date.
+function uploadLabel(node: Element) {
+  for (const part of node.querySelectorAll(
+    "#metadata-line > span, .yt-content-metadata-view-model__metadata-text",
+  )) {
+    const label = part.textContent?.trim().replace(/\s+/g, " ") ?? "";
+    if (
+      label.length <= 80 &&
+      /^(?:(?:(?:streamed|premiered) )?\d+ (?:second|minute|hour|day|week|month|year)s? ago|\d+\s*(?:秒|分|時間|日|週間|か月|ヶ月|カ月|年)前(?:に(?:配信|公開|プレミア公開))?)$/i.test(
+        label,
+      )
+    )
+      return label;
+  }
+}
+
 function hasPlayable(node: Element) {
   if (node.matches(gameCard) || node.querySelector(gameCard)) return true;
   return Array.from(node.querySelectorAll('a[href*="/playables"]')).some(
@@ -165,19 +205,35 @@ export function identify(node: Element): Identity {
     node.matches(playlist) || !!node.querySelector(playlist),
   );
   if (info.kind === "short") return { kind: "short" };
-  if (info.kind === "mix") return { kind: "mix" };
-  if (info.kind !== "video") return { kind: "other" };
+
   const name =
     text(title) ||
     anchor.getAttribute("title") ||
     anchor.getAttribute("aria-label");
-  if (!name) return { kind: "other" };
+  if (info.kind === "playlist" || info.kind === "mix") {
+    const playlistId = new URL(
+      anchor.getAttribute("href")!,
+      origin,
+    ).searchParams.get("list");
+    if (!playlistId || !/^[\w-]{2,128}$/.test(playlistId))
+      return { kind: "other" };
+    return {
+      kind: info.kind,
+      playlistId,
+      title: name?.slice(0, 500) ?? "",
+    };
+  }
+  if (!name || info.kind !== "video") return { kind: "other" };
+  const creator = node.querySelector(channel);
+  const uploadAge = uploadLabel(node);
   return {
     kind: "video",
     video: {
       videoId: info.videoId,
       title: name.slice(0, 500),
-      channel: text(node.querySelector(channel)).slice(0, 200),
+      channel: text(creator).slice(0, 200),
+      ...channelInfo(creator),
+      ...(uploadAge ? { uploadAge } : {}),
       durationSec: parseDuration(text(node.querySelector(duration))),
     },
   };

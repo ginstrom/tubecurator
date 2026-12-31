@@ -69,6 +69,7 @@ nav {
   padding: 32px clamp(16px, 4vw, 44px);
 }
 .dashboard nav {
+  flex-wrap: wrap;
   justify-content: start;
   gap: 28px;
 }
@@ -215,4 +216,210 @@ dd {
 }
 .popup fieldset {
   margin-top: 18px;
+}
+.dashboard nav {
+  flex-wrap: wrap;
+  flex-wrap: wrap;
+  gap: 16px 26px;
+}
+h2 {
+  font-size: 20px;
+}
+.panel h2 {
+  margin-top: 0;
+}
+.panel + .panel {
+  margin-top: 18px;
+}
+.secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--rule);
+}
+button + button {
+  margin-inline-start: 12px;
+}
+input[type="file"] {
+  display: block;
+  margin-top: 8px;
+  max-width: 100%;
+}
+.preview {
+  max-height: 14rem;
+  overflow: auto;
+  margin-bottom: 16px;
+}
+.preview li {
+  padding: 8px 14px;
+}
+.dashboard [role="status"] {
+  overflow-wrap: anywhere;
+}
+.batch {
+  margin: 18px 0;
+  padding: 16px;
+}
+.batch div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.batch div + div {
+  margin-top: 14px;
+}
+.batch div a {
+  margin-inline-start: auto;
+}
+.batch button {
+  margin: 0;
+  font-size: 14px;
+  padding: 8px 10px;
+}
+.batch :disabled {
+  cursor: default;
+}
+.batch p {
+  margin: 12px 0 0;
+}
+.batch textarea {
+  width: 100%;
+  margin-top: 12px;
+  font: inherit;
+}
+.pending {
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.panel .erase {
+  white-space: normal;
+  border: 1px solid var(--rule);
+}
+.transcript {
+  width: min(680px, 92vw);
+  color: var(--ink);
+  margin: auto;
+}
+.transcript::backdrop {
+  background: #0008;
+}
+.transcript textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+}
+.transcript label {
+  margin: 12px 0;
+}
+.report {
+  overflow-wrap: anywhere;
+}
+.report summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.report details {
+  margin: 16px 0;
+}
+
+.report button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.transcript fieldset {
+  min-width: 0;
+}
+.transcript fieldset button {
+  margin-block: 4px;
+}
+.filters + button {
+  margin-top: 16px;
+}
+li section,
+li form {
+  margin-top: 10px;
+}
+li form input {
+  max-width: 100%;
+  margin-bottom: 8px;
+}
+
+.m5-panel {
+  margin-top: 14px;
+}
+.m5-panel > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.m5-grid {
+  display: grid;
+  gap: 18px;
+  margin-top: 14px;
+}
+.m5-grid h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.m5-form {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.m5-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.m5-row input {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.inline-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.m5-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.m5-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-size: 13px;
+}
+.m5-chip button {
+  padding: 0 6px;
+  border: 0;
+}
+.m5-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.m5-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+.m5-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.m5-table th,
+.m5-table td {
+  border-bottom: 1px solid var(--rule);
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
 }

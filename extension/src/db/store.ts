@@ -1,12 +1,36 @@
-import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { Query, Replies, Settings, State, Video } from "../api";
+import type { Action, Change, Config } from "../domain/sync";
+import { enqueue, queueVideo, seed } from "./outbox";
+import {
+  openDB,
+  type StoreNames,
+  type IDBPObjectStore,
+  type DBSchema,
+  type IDBPDatabase,
+} from "idb";
+import { discover } from "../domain/discover";
+import type { Observation, Query, Replies, Settings, State } from "../api";
+import { encode, decode, ruleKey, type StoredVideo } from "./backup";
 import { initial, transition, type Apply } from "../domain/state";
 
 type Write = Extract<Query, { type: "APPLY" | "UNDO" }>;
-interface Schema extends DBSchema {
+export interface Schema extends DBSchema {
+  sync: { key: string; value: Config };
+  heads: { key: string; value: Change };
+  outbox: {
+    key: number;
+    value: Action;
+    indexes: { entity: string; action: string };
+  };
+
+  consent: { key: string; value: string };
+  observations: {
+    key: [string, string, string];
+    value: Observation;
+    indexes: { at: number };
+  };
   videos: {
     key: string;
-    value: Video & { firstSeen: number; lastSeen: number; source: "home" };
+    value: StoredVideo;
     indexes: { channelId: string };
   };
   states: {
@@ -34,9 +58,22 @@ interface Schema extends DBSchema {
   settings: { key: string; value: Settings };
 }
 
-function open() {
-  return openDB<Schema>("TubeCurator", 1, {
+export function open() {
+  return openDB<Schema>("TubeCurator", 3, {
     upgrade(db, version) {
+      if (version < 3) {
+        db.createObjectStore("sync");
+        db.createObjectStore("heads", { keyPath: "entityId" });
+        const outbox = db.createObjectStore("outbox", { autoIncrement: true });
+        outbox.createIndex("entity", "entityId");
+        outbox.createIndex("action", "actionId", { unique: true });
+      }
+      if (version < 2) {
+        db.createObjectStore("consent");
+        db.createObjectStore("observations", {
+          keyPath: ["session", "kind", "video.videoId"],
+        }).createIndex("at", "at");
+      }
       if (version < 1) {
         db.createObjectStore("videos", { keyPath: "videoId" }).createIndex(
           "channelId",
@@ -56,7 +93,7 @@ function open() {
     },
   });
 }
-const defaults: Settings = {
+export const defaults: Settings = {
   paused: false,
   hideMixes: true,
   hideShorts: true,
@@ -64,7 +101,10 @@ const defaults: Settings = {
   revision: 0,
 };
 async function write(db: IDBPDatabase<Schema>, q: Write) {
-  const tx = db.transaction(["videos", "states", "actions"], "readwrite");
+  const tx = db.transaction(
+    ["videos", "states", "actions", "sync", "heads", "outbox"],
+    "readwrite",
+  );
   const actions = tx.objectStore("actions");
   const states = tx.objectStore("states");
   const videos = tx.objectStore("videos");
@@ -101,6 +141,7 @@ async function write(db: IDBPDatabase<Schema>, q: Write) {
       });
     }
     await states.put(result);
+    await queueVideo(tx, (await videos.get(videoId))!, result, previous);
     await actions.add({
       actionId: q.actionId,
       videoId,
@@ -128,22 +169,149 @@ export async function execute(q: Query): Promise<Replies[keyof Replies]> {
   const db = await open();
   try {
     switch (q.type) {
+      case "RECORDING":
+      case "ERASE": {
+        const tx = db.transaction(["consent", "observations"], "readwrite");
+        const consent = tx.objectStore("consent");
+        // Rotate consent so that delayed messages cannot recreate erased rows.
+        if (q.type === "RECORDING" && q.enabled)
+          await consent.put(crypto.randomUUID(), "home");
+        else await consent.clear();
+        if (q.type === "ERASE") await tx.objectStore("observations").clear();
+        await tx.done;
+        return true;
+      }
+      case "OBSERVE": {
+        const tx = db.transaction(["consent", "observations"], "readwrite");
+        if ((await tx.objectStore("consent").get("home")) !== q.token)
+          return false;
+        const events = tx.objectStore("observations");
+        const { session, video, kind } = q;
+        const at = Date.now();
+        await expire(events, at);
+        if (!(await events.getKey([session, kind, video.videoId])))
+          await events.add({ session, kind, video, at });
+        await tx.done;
+        return true;
+      }
+      case "DISCOVER": {
+        const tx = db.transaction(
+          ["consent", "observations", "videos", "states", "settings"],
+          "readwrite",
+        );
+        const events = tx.objectStore("observations");
+        await expire(events, Date.now());
+        const [token, rows, videos, states, settings] = await Promise.all([
+          tx.objectStore("consent").get("home"),
+          events.getAll(),
+          tx.objectStore("videos").getAll(),
+          tx.objectStore("states").getAll(),
+          tx.objectStore("settings").get("preferences"),
+          tx.done,
+        ]);
+        const rules = settings?.rules ?? [];
+        return {
+          enabled: !!token,
+          ...discover(rows, videos, states, rules),
+          signals: {
+            videos: videos.map(({ firstSeen, lastSeen, source, ...v }) => v),
+            states,
+            rules,
+          },
+        };
+      }
       case "APPLY":
       case "UNDO":
         return await write(db, q);
+      case "EXPORT": {
+        const tx = db.transaction(["videos", "states", "settings"]);
+        const [videos, states, settings] = await Promise.all([
+          tx.objectStore("videos").getAll(),
+          tx.objectStore("states").getAll(),
+          tx.objectStore("settings").get("preferences"),
+          tx.done,
+        ]);
+        return encode(videos, states, { ...defaults, ...settings });
+      }
+      case "PREVIEW":
+      case "IMPORT": {
+        const { videos, states, settings, preview } = decode(q.json);
+        const stores = [
+          "videos",
+          "states",
+          "settings",
+          "actions",
+          "sync",
+          "heads",
+          "outbox",
+        ] as const;
+        const tx =
+          q.type === "IMPORT"
+            ? db.transaction(stores, "readwrite")
+            : db.transaction(stores, "readonly");
+        try {
+          const counts = await Promise.all(
+            stores.slice(0, 4).map((name) => tx.objectStore(name).count()),
+          );
+          const empty = counts.every((n) => n === 0);
+          if (tx.mode === "readwrite") {
+            if (!empty)
+              throw Error("Restore needs an empty TubeCurator profile.");
+            for (const video of videos)
+              await tx.objectStore("videos").add(video);
+            for (const state of states)
+              await tx.objectStore("states").add(state);
+            await tx.objectStore("settings").add(settings, "preferences");
+            if (await tx.objectStore("sync").get("config"))
+              await seed(tx, settings);
+          }
+          await tx.done;
+          return { ...preview, empty };
+        } catch (error) {
+          try {
+            tx.abort();
+          } catch {
+            /* Already aborted. */
+          }
+          await tx.done.catch(() => {});
+          throw error;
+        }
+      }
+      case "RULE":
       case "SET": {
-        const tx = db.transaction("settings", "readwrite");
-        const old = { ...defaults, ...(await tx.store.get("preferences")) };
-        const settings = {
-          ...old,
-          [q.key]: q.value,
-          revision: old.revision + 1,
+        const tx = db.transaction(
+          ["settings", "sync", "heads", "outbox"],
+          "readwrite",
+        );
+        const old = {
+          ...defaults,
+          ...(await tx.objectStore("settings").get("preferences")),
         };
-        await Promise.all([tx.store.put(settings, "preferences"), tx.done]);
+        const settings = { ...old, revision: old.revision + 1 };
+        if (q.type === "RULE") {
+          const key = ruleKey(q.rule);
+          const rules = old.rules ?? [];
+          const exists = rules.some((rule) => ruleKey(rule) === key);
+          if (exists !== q.remove) return old;
+          settings.rules = q.remove
+            ? rules.filter((rule) => ruleKey(rule) !== key)
+            : [...rules, q.rule];
+        } else settings[q.key] = q.value;
+        if (await tx.objectStore("sync").get("config"))
+          await enqueue(
+            tx,
+            q.type === "RULE"
+              ? { kind: "rule", rule: q.rule, removed: q.remove }
+              : { kind: "preference", key: q.key, value: q.value },
+          );
+        await Promise.all([
+          tx.objectStore("settings").put(settings, "preferences"),
+          tx.done,
+        ]);
         return settings;
       }
       case "LOOKUP": {
-        const tx = db.transaction(["states", "settings"]);
+        const tx = db.transaction(["states", "settings", "consent"]);
         const states: Record<string, State> = {};
         const rows = await Promise.all(
           q.ids.map((id) => tx.objectStore("states").get(id)),
@@ -153,7 +321,11 @@ export async function execute(q: Query): Promise<Replies[keyof Replies]> {
           ...defaults,
           ...(await tx.objectStore("settings").get("preferences")),
         };
-        return { states, settings };
+        return {
+          states,
+          settings,
+          token: await tx.objectStore("consent").get("home"),
+        };
       }
       case "LIST": {
         const tx = db.transaction(["states", "videos"]);
@@ -167,7 +339,12 @@ export async function execute(q: Query): Promise<Replies[keyof Replies]> {
         const items: Replies["LIST"]["items"] = [];
         while (cursor) {
           const state = cursor.value;
-          if (state.disposition !== "inbox") {
+          if (
+            q.saved
+              ? state.disposition === "saved"
+              : state.disposition === "consumed" ||
+                state.disposition === "dismissed"
+          ) {
             const video = await tx.objectStore("videos").get(state.videoId);
             if (video) {
               const { firstSeen, lastSeen, source, ...metadata } = video;
@@ -181,6 +358,34 @@ export async function execute(q: Query): Promise<Replies[keyof Replies]> {
         return { items };
       }
     }
+  } finally {
+    db.close();
+  }
+}
+
+async function expire(
+  events: IDBPObjectStore<
+    Schema,
+    ArrayLike<StoreNames<Schema>>,
+    "observations",
+    "readwrite"
+  >,
+  now: number,
+) {
+  const expired = IDBKeyRange.upperBound(now - 30 * 86400000);
+  let cursor = await events.index("at").openCursor(expired);
+  while (cursor) {
+    await cursor.delete();
+    cursor = await cursor.continue();
+  }
+}
+
+export async function prune() {
+  const db = await open();
+  try {
+    const tx = db.transaction("observations", "readwrite");
+    await expire(tx.store, Date.now());
+    await tx.done;
   } finally {
     db.close();
   }

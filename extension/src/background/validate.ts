@@ -1,48 +1,22 @@
+import { validTags } from "../domain/tags";
+import { isRating } from "../domain/ratings";
+import { fitsBackup } from "../domain/limits";
 import type { Query } from "../api";
-type Caller = "page" | "home";
+import { fields, id, integer, validVideo, validRule } from "../db/validation";
+type Caller = "page" | "home" | "popup" | "demo";
 
 export function classify(url: string, root: string): Caller | undefined {
   const source = new URL(url);
   if (source.origin === "https://www.youtube.com") return "home";
-  if (
-    ["dashboard.html", "popup.html", "demo.html"].some(
-      (page) => source.href.split(/[?#]/)[0] === root + page,
-    )
-  )
-    return "page";
+  const page = source.href.split(/[?#]/)[0];
+  if (page === root + "dashboard.html") return "page";
+  if (page === root + "popup.html") return "popup";
+  if (page === root + "demo.html") return "demo";
 }
 
-const id = (value: unknown) =>
-  typeof value === "string" && /^[\w-]{11}$/.test(value);
 const uuid = (value: unknown) =>
   typeof value === "string" &&
   /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
-const integer = (value: unknown) =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-function fields(
-  value: unknown,
-  names: string,
-): value is Record<string, unknown> {
-  return (
-    !!value &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    Object.keys(value).every((key) => names.split(" ").includes(key))
-  );
-}
-function validVideo(v: unknown) {
-  return (
-    fields(v, "videoId title channel durationSec channelId") &&
-    id(v.videoId) &&
-    typeof v.title === "string" &&
-    v.title.length <= 1024 &&
-    typeof v.channel === "string" &&
-    v.channel.length <= 256 &&
-    (v.durationSec === null || integer(v.durationSec)) &&
-    (v.channelId === undefined ||
-      (typeof v.channelId === "string" && /^[\w-]{1,64}$/.test(v.channelId)))
-  );
-}
 function validCursor(cursor: unknown) {
   if (cursor === undefined) return true;
   if (typeof cursor !== "string" || cursor.length > 64) return false;
@@ -55,6 +29,41 @@ function valid(input: unknown, caller: Caller): input is Query {
   if (!input || typeof input !== "object") return false;
   const q = input as Record<string, unknown>;
   switch (q.type) {
+    case "OBSERVE":
+      return (
+        (caller === "home" || caller === "demo") &&
+        fields(q, "type token session kind video") &&
+        uuid(q.token) &&
+        uuid(q.session) &&
+        (q.kind === "visible" || q.kind === "filtered") &&
+        validVideo(q.video)
+      );
+    case "RECORDING":
+      return (
+        caller === "page" &&
+        fields(q, "type enabled") &&
+        typeof q.enabled === "boolean"
+      );
+    case "DISCOVER":
+    case "ERASE":
+    case "EXPORT":
+      return caller === "page" && fields(q, "type");
+    case "PREVIEW":
+    case "IMPORT":
+      return (
+        caller === "page" &&
+        fields(q, "type json") &&
+        typeof q.json === "string" &&
+        fitsBackup(q.json)
+      );
+    case "RULE":
+      return (
+        fields(q, "type rule remove") &&
+        validRule(q.rule) &&
+        typeof q.remove === "boolean" &&
+        (caller === "page" ||
+          (!q.remove && (caller === "home" || caller === "demo")))
+      );
     case "LOOKUP":
       return (
         fields(q, "type ids") &&
@@ -68,10 +77,20 @@ function valid(input: unknown, caller: Caller): input is Query {
         uuid(q.actionId) &&
         validVideo(q.video) &&
         integer(q.expectedRevision) &&
-        typeof q.intent === "string" &&
-        ["watched", "summarized", "external", "dismiss", "restore"].includes(
-          q.intent,
-        )
+        ((caller === "page" &&
+          fields(q.intent, "tags") &&
+          validTags(q.intent.tags)) ||
+          (typeof q.intent === "string" &&
+            ((isRating(q.intent) && caller !== "popup") ||
+              (q.intent === "queue" && caller === "page") ||
+              [
+                "watched",
+                "summarized",
+                "external",
+                "dismiss",
+                "restore",
+                "save",
+              ].includes(q.intent))))
       );
     case "UNDO":
       return (
@@ -81,11 +100,14 @@ function valid(input: unknown, caller: Caller): input is Query {
       );
     case "LIST":
       return (
-        caller === "page" && fields(q, "type cursor") && validCursor(q.cursor)
+        caller === "page" &&
+        fields(q, "type cursor saved") &&
+        (q.saved === undefined || typeof q.saved === "boolean") &&
+        validCursor(q.cursor)
       );
     case "SET":
       return (
-        caller === "page" &&
+        (caller === "page" || caller === "popup") &&
         fields(q, "type key value") &&
         (q.key === "paused" ||
           q.key === "hideMixes" ||

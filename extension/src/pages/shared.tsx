@@ -63,7 +63,7 @@ export function Preferences({ compact = false }: { compact?: boolean }) {
     };
   }, [version]);
   async function change(
-    key: Exclude<keyof Settings, "revision">,
+    key: Exclude<keyof Settings, "revision" | "rules">,
     value: boolean,
   ) {
     setSaving(true);

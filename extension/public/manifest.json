@@ -1,27 +1,57 @@
 {
   "manifest_version": 3,
   "name": "TubeCurator",
-  "version": "0.1.0",
-  "description": "Hide Shorts, Mixes, Playables and videos you’re done with on YouTube Home. Keep your history in Firefox. Public beta.",
+  "version": "0.7.0",
+  "description": "Hide Shorts, Mixes and videos you\u2019re done with on YouTube Home. Summarize transcripts locally or with an LLM, rank Discover picks, and optionally sync your library.",
   "incognito": "not_allowed",
   "browser_specific_settings": {
     "gecko": {
       "id": "tubecurator@personal.invalid",
       "strict_min_version": "142.0",
-      "data_collection_permissions": { "required": ["none"] }
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ],
+        "optional": [
+          "browsingActivity",
+          "websiteActivity",
+          "websiteContent",
+          "authenticationInfo"
+        ]
+      }
     }
   },
-  "icons": { "48": "icon.svg", "96": "icon.svg" },
-  "background": { "scripts": ["background.js"] },
-  "action": { "default_popup": "popup.html", "default_icon": "icon.svg" },
+  "icons": {
+    "48": "icon.svg",
+    "96": "icon.svg"
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": "icon.svg"
+  },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https:"
   },
   "content_scripts": [
     {
-      "matches": ["https://www.youtube.com/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "permissions": [
+    "alarms"
   ]
 }

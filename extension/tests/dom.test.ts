@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
+import { controls } from "../src/content/ui";
 import { identify, candidates } from "../src/youtube/adapter";
 it.each(["RD", "PL"])(
   "recognizes standalone and wrapped %s collections",
   (prefix) => {
     document.body.innerHTML = `<ytd-rich-grid-renderer><yt-lockup-view-model class="yt-lockup-view-model--collection"><a id="video-title" href="/watch?v=tcPodcast01&list=${prefix}01">Collection</a></yt-lockup-view-model></ytd-rich-grid-renderer>`;
     const node = document.querySelector("yt-lockup-view-model")!;
-    const expected = prefix === "RD" ? "mix" : "other";
+    const expected = prefix === "RD" ? "mix" : "playlist";
     expect(identify(node).kind).toBe(expected);
     const outer = document.createElement("ytd-rich-item-renderer");
     node.replaceWith(outer);
@@ -79,3 +80,101 @@ it("distinguishes a Playable from a video about Playables", () => {
   title.href = "/watch?v=tcPodcast01";
   expect(identify(card).kind).toBe("video");
 });
+
+it("reads only stable YouTube channel links, never the handle or playlist context of a regular video", () => {
+  document.body.innerHTML = `<ytd-rich-grid-renderer><ytd-rich-item-renderer>
+    <a id="video-title" href="/watch?v=tcPodcast01&list=PL123">Interview</a>
+    <div id="channel-name"><a href="/channel/UC0123456789012345678901">Host</a></div>
+  </ytd-rich-item-renderer></ytd-rich-grid-renderer>`;
+  const node = document.querySelector("ytd-rich-item-renderer")!;
+  expect(identify(node)).toMatchObject({
+    kind: "video",
+    video: { channelId: "UC0123456789012345678901" },
+  });
+  const channel = node.querySelector("#channel-name a")!;
+  for (const href of [
+    "/@host",
+    "https://example.org/channel/UC0123456789012345678901",
+    "/channel/UCabc",
+  ]) {
+    channel.setAttribute("href", href);
+    const info = identify(node);
+    expect(info.kind === "video" && info.video.channelId).toBeUndefined();
+  }
+  node
+    .querySelector("#video-title")!
+    .setAttribute("href", "/playlist?list=PL123");
+  expect(identify(node)).toEqual({
+    kind: "playlist",
+    playlistId: "PL123",
+    title: "Interview",
+  });
+});
+
+it("never treats a playlist ID as missing title text", () => {
+  document.body.innerHTML =
+    '<ytd-rich-grid-renderer><ytd-rich-item-renderer><a href="/playlist?list=PLABC123"><img></a></ytd-rich-item-renderer></ytd-rich-grid-renderer>';
+  const info = identify(document.querySelector("ytd-rich-item-renderer")!);
+  expect(info).toEqual({ kind: "playlist", playlistId: "PLABC123", title: "" });
+});
+
+it("offers Save on a video and Restore on its revealed Saved card", () => {
+  const video = {
+    videoId: "tcPodcast01",
+    title: "Interview",
+    channel: "Host",
+    durationSec: null,
+  };
+  const bar = (reason?: string) =>
+    controls(
+      reason,
+      video,
+      () => {},
+      0,
+      !!reason,
+      undefined,
+      () => {},
+    );
+  const labels = (node: Element) =>
+    [...node.querySelectorAll("button")].map((b) => b.textContent);
+  expect(labels(bar())).toContain("Save");
+  expect(labels(bar("Saved"))).toEqual(["Restore to feed"]);
+});
+
+it.each([
+  ["#metadata-line", "Streamed 2 days ago", "1.3M views"],
+  [".yt-content-metadata-view-model__metadata-row", "3 日前", "12万 回視聴"],
+])(
+  "reads only the handle and upload age from %s metadata",
+  (selector, age, views) => {
+    document.body.innerHTML = `<ytd-rich-grid-renderer><ytd-rich-item-renderer>
+    <a id="video-title" href="/watch?v=tcPodcast01">Interview</a>
+    <div id="channel-name"><a href="/@%E9%9F%B3%E6%A5%BD?tracking=123">Music</a></div>
+    <div ${selector.startsWith("#") ? 'id="metadata-line"' : 'class="yt-content-metadata-view-model__metadata-row"'}>
+      <span class="yt-content-metadata-view-model__metadata-text">${views}</span>
+      <span class="yt-content-metadata-view-model__metadata-text">${age}</span>
+    </div>
+    <span class="duration">12:34</span>
+  </ytd-rich-item-renderer></ytd-rich-grid-renderer>`;
+    const card = document.querySelector("ytd-rich-item-renderer")!;
+    const video = {
+      videoId: "tcPodcast01",
+      title: "Interview",
+      channel: "Music",
+      durationSec: 754,
+    };
+    expect(identify(card)).toEqual({
+      kind: "video",
+      video: { ...video, channelHandle: "@音楽", uploadAge: age },
+    });
+    card.querySelector(selector)!.lastElementChild!.remove();
+    for (const href of [
+      "https://example.org/@fake",
+      "/@bad%",
+      "/@name%2Fother",
+    ]) {
+      card.querySelector("#channel-name a")!.setAttribute("href", href);
+      expect(identify(card)).toEqual({ kind: "video", video });
+    }
+  },
+);

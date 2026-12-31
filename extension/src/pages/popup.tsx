@@ -64,6 +64,10 @@ function Popup() {
             <dd>{counts.shorts}</dd>
             <dt>Playables cards or shelves</dt>
             <dd>{counts.playables}</dd>
+            <dt>Custom rules</dt>
+            <dd>{counts.custom}</dd>
+            <dt>Saved</dt>
+            <dd>{counts.saved}</dd>
             <dt>Consumed</dt>
             <dd>{counts.consumed}</dd>
             <dt>Dismissed</dt>
@@ -85,6 +89,9 @@ function Popup() {
       <nav>
         <a href="dashboard.html" target="_blank" rel="noopener">
           Open dashboard
+        </a>
+        <a href="dashboard.html#saved" target="_blank" rel="noopener">
+          Saved
         </a>
         <a href="dashboard.html#settings" target="_blank" rel="noopener">
           Settings

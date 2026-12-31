@@ -1,3 +1,4 @@
+import { ratings } from "./ratings";
 import type { Query, State } from "../api";
 
 export type Apply = Extract<Query, { type: "APPLY" }>;
@@ -18,18 +19,38 @@ export function transition(
   intent: Apply["intent"],
   now: number,
 ): State {
-  const method = intent === "restore" || intent === "dismiss" ? null : intent;
+  if (typeof intent === "object")
+    return {
+      ...state,
+      tags: intent.tags,
+      revision: state.revision + 1,
+      updatedAt: now,
+    };
+  const rating = ratings.find((choice) => choice.intent === intent);
+  if (rating)
+    return {
+      ...state,
+      rating: rating.value,
+      revision: state.revision + 1,
+      updatedAt: now,
+    };
+  const method =
+    intent === "watched" || intent === "summarized" || intent === "external"
+      ? intent
+      : null;
+  const disposition = method
+    ? "consumed"
+    : intent === "restore"
+      ? "inbox"
+      : intent === "dismiss"
+        ? "dismissed"
+        : "saved";
   return {
     ...state,
-    disposition:
-      intent === "restore"
-        ? "inbox"
-        : intent === "dismiss"
-          ? "dismissed"
-          : "consumed",
+    disposition,
     method,
     consumedAt: method ? now : null,
-    pendingSummary: false,
+    pendingSummary: intent === "queue",
     revision: state.revision + 1,
     updatedAt: now,
   };
