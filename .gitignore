@@ -6,3 +6,7 @@ web-ext-artifacts/
 exports/
 transcripts/
 .DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+*.sqlite*
