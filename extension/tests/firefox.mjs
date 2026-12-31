@@ -490,9 +490,12 @@ try {
   await click("select[name=formatView] option[value=all]");
   await count("li", 1);
   await (await button("Revert to original order")).click();
-  assert.equal(
-    await (await css("select[name=policyMode]")).getAttribute("value"),
-    "chronological",
+  // The setting is saved before the dropdown updates.
+  await d.wait(
+    async () =>
+      (await (await css("select[name=policyMode]")).getAttribute("value")) ===
+      "chronological",
+    5000,
   );
   await (await button("More")).click();
   await wait(By.xpath('//p[contains(., "Rated More like this")]'));
